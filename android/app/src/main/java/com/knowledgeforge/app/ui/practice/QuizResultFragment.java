@@ -29,6 +29,7 @@ import com.knowledgeforge.app.network.model.SessionResponse;
 import com.knowledgeforge.app.network.model.SessionResultItem;
 import com.knowledgeforge.app.network.model.SessionResultResponse;
 import com.knowledgeforge.app.network.model.SessionResultSummaryInfo;
+import com.knowledgeforge.app.util.PracticeAccuracyCalculator;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -238,15 +239,35 @@ public class QuizResultFragment extends Fragment {
         } else {
             scoreView.setText(formatScore(summary.getEarnedScore()) + " / "
                     + formatScore(summary.getTotalScore()));
+            // completed 会话中的 answered_count 是已提交题数；未作答题不会出现在答题记录中。
+            // 因此展示错误数时，必须把 total_count - answered_count 一并计入错误。
+            int totalCount = summary.getTotalCount() > 0
+                    ? summary.getTotalCount() : Math.max(0, itemCount);
+            int unansweredCount = PracticeAccuracyCalculator.getUnansweredCount(
+                    totalCount, summary.getAnsweredCount(), summary.getCorrectCount(),
+                    summary.getIncorrectCount(), summary.getUngradedCount());
+            int effectiveAnsweredCount = PracticeAccuracyCalculator.getEffectiveAnsweredCount(
+                    summary.getAnsweredCount(), summary.getCorrectCount(),
+                    summary.getIncorrectCount(), summary.getUngradedCount());
+            int incorrectIncludingUnanswered = PracticeAccuracyCalculator
+                    .getIncorrectIncludingUnanswered(summary.getIncorrectCount(),
+                            totalCount, effectiveAnsweredCount);
+
             correctCountView.setText(String.valueOf(summary.getCorrectCount()));
-            incorrectCountView.setText(String.valueOf(summary.getIncorrectCount()));
+            incorrectCountView.setText(String.valueOf(incorrectIncludingUnanswered));
             ungradedCountView.setText(String.valueOf(summary.getUngradedCount()));
 
-            int gradedCount = summary.getCorrectCount() + summary.getIncorrectCount();
-            int accuracy = gradedCount <= 0 ? 0
-                    : Math.round(summary.getCorrectCount() * 100f / gradedCount);
-            accuracyView.setText("正确率 " + accuracy + "%   ·   共 "
-                    + summary.getTotalCount() + " 题");
+            // 正确率分母 = 正确 + 已判错 + 未作答；待人工批改单独显示，不冒充错误。
+            int accuracy = PracticeAccuracyCalculator.getAccuracyPercent(
+                    summary.getCorrectCount(), summary.getIncorrectCount(),
+                    totalCount, summary.getAnsweredCount(), summary.getUngradedCount());
+            if (accuracy < 0) {
+                accuracyView.setText("正确率 --   ·   待批改 "
+                        + summary.getUngradedCount() + " 题");
+            } else {
+                accuracyView.setText("正确率 " + accuracy + "%   ·   未作答 "
+                        + unansweredCount + " 题");
+            }
         }
 
         long duration = session == null || session.getDurationMs() == null
@@ -461,9 +482,14 @@ public class QuizResultFragment extends Fragment {
         } else if ("answered".equalsIgnoreCase(status)) {
             label = "已作答 · 暂无判分结果";
             color = COLOR_SECONDARY;
+        } else if ("unanswered".equalsIgnoreCase(status)
+                || "draft_saved".equalsIgnoreCase(status)) {
+            // 草稿未提交给判分接口，也按未作答处理，计入整卷错误数和正确率分母。
+            label = "✕ 未作答 · 按错误计入正确率";
+            color = COLOR_ERROR;
         } else {
-            label = "未作答";
-            color = COLOR_SECONDARY;
+            label = "✕ 未作答 · 按错误计入正确率";
+            color = COLOR_ERROR;
         }
 
         TextView view = createText(label, 14, color, true);

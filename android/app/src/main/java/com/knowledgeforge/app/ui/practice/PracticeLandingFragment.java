@@ -178,7 +178,7 @@ public class PracticeLandingFragment extends Fragment {
         }
         renderContinue(data.getActiveSessions(), data.getPapers());
         renderBanks(data.getQuestionBanks());
-        renderStatistics(data.getStatistics());
+        renderStatistics(data);
     }
 
     private void renderContinue(List<SessionListItem> sessions, List<PaperListItem> papers) {
@@ -270,20 +270,21 @@ public class PracticeLandingFragment extends Fragment {
         return count == null ? 0 : count;
     }
 
-    private void renderStatistics(UserStatisticsResponse statistics) {
-        if (statistics == null) {
-            accuracyValue.setText("--");
-            answeredValue.setText("--");
-            sessionValue.setText("--");
-            return;
-        }
-        UserAnswerSummary answer = statistics.getAnswerSummary();
-        UserPracticeSummary practice = statistics.getPracticeSummary();
-        if (answer != null && answer.getAccuracy() != null) {
-            accuracyValue.setText(Math.round(answer.getAccuracy() * 100) + "%");
+    private void renderStatistics(PracticeLandingData data) {
+        UserStatisticsResponse statistics = data == null ? null : data.getStatistics();
+        UserAnswerSummary answer = statistics == null ? null : statistics.getAnswerSummary();
+        UserPracticeSummary practice = statistics == null ? null : statistics.getPracticeSummary();
+
+        // 正确率改为已完成/已放弃会话的整卷口径，空题会被计入错误。
+        // 不再读取 answer_summary.accuracy，因为它只统计已提交且已判分的答案。
+        Double sessionAccuracy = data == null ? null : data.getTerminalSessionAccuracy();
+        if (sessionAccuracy == null) {
+            accuracyValue.setText("暂无已结束练习");
         } else {
-            accuracyValue.setText("样本不足");
+            accuracyValue.setText(Math.round(sessionAccuracy * 100d) + "%");
         }
+
+        // 答题题量和会话总数仍保留后端统计接口原有含义。
         answeredValue.setText(answer == null ? "--" : String.valueOf(answer.getAnsweredQuestionCount()));
         sessionValue.setText(practice == null ? "--" : String.valueOf(practice.getSessionTotal()));
     }

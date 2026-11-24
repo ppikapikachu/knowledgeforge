@@ -32,7 +32,7 @@ public class RecordsUiState {
     private final int totalPracticeCount;
     /** 统计接口返回的至少作答过一次的题目数量。 */
     private final int totalAnsweredQuestions;
-    /** 总体正确率；样本不足时为 null。 */
+    /** 总体正确率；按已结束会话整卷题量加权计算，无可统计题目时为 null。 */
     private final Double averageAccuracy;
     /** 列表请求错误文本；空值表示无错误。 */
     private final String errorMessage;

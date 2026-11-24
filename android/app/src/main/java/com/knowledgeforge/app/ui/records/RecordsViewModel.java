@@ -54,7 +54,7 @@ public class RecordsViewModel extends ViewModel {
     private int totalPracticeCount;
     /** 顶部总答题数（至少答过一次的不同题目数量）。 */
     private int totalAnsweredQuestions;
-    /** 顶部平均正确率；样本不足或接口未给数值时为 null。 */
+    /** 顶部平均正确率；按已完成/已放弃会话的全部可计分题目加权，暂无数据时为 null。 */
     private Double averageAccuracy;
     /** 最近一次刷新标识，避免旧筛选请求覆盖新筛选结果。 */
     private int requestVersion;
@@ -89,6 +89,7 @@ public class RecordsViewModel extends ViewModel {
         currentPage = 0;
         totalRecords = 0;
         hasMore = true;
+        averageAccuracy = null;
         errorMessage = null;
         sessions.clear();
         paperTitles.clear();
@@ -129,8 +130,26 @@ public class RecordsViewModel extends ViewModel {
 
             @Override
             public void onError(ApiException error) {
-                // 统计接口失败时保留占位值，列表仍然可以正常使用。
+                // 统计接口失败时保留练习次数和答题数占位值，列表仍可正常使用。
                 if (version == requestVersion) publish();
+            }
+        });
+
+        // 顶部平均正确率采用整份试卷口径：空题计错，不再使用仅计算已判分提交的 accuracy。
+        repository.getTerminalSessionAccuracy(new PracticeRepository.SessionAccuracyCallback() {
+            @Override
+            public void onLoaded(int correctQuestionCount, int accuracyQuestionCount) {
+                if (version != requestVersion) return;
+                averageAccuracy = accuracyQuestionCount <= 0 ? null
+                        : correctQuestionCount / (double) accuracyQuestionCount;
+                publish();
+            }
+
+            @Override
+            public void onError(ApiException error) {
+                if (version != requestVersion) return;
+                averageAccuracy = null;
+                publish();
             }
         });
 
@@ -196,7 +215,7 @@ public class RecordsViewModel extends ViewModel {
         });
     }
 
-    /** 把用户统计响应中的练习次数、题量、样本充分时的正确率写入页面状态。 */
+    /** 把用户统计响应中的练习次数和题量写入页面状态；正确率由终态会话重新聚合。 */
     private void applyStatistics(UserStatisticsResponse result) {
         if (result == null) return;
 
@@ -208,9 +227,8 @@ public class RecordsViewModel extends ViewModel {
         UserAnswerSummary answers = result.getAnswerSummary();
         if (answers != null) {
             totalAnsweredQuestions = answers.getAnsweredQuestionCount();
-            // 后端在 insufficient_samples 时会把 accuracy 置为 null，客户端不猜测数值。
-            averageAccuracy = "available".equalsIgnoreCase(answers.getDisplayStatus())
-                    ? answers.getAccuracy() : null;
+            // 注意：answers.getAccuracy() 是已判分提交正确率，会漏掉整卷未作答题。
+            // 为统一“空题按错误计入”的口径，这里只取答题数，不使用该 accuracy 字段。
         }
     }
 

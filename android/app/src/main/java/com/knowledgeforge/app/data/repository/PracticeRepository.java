@@ -27,6 +27,7 @@ import com.knowledgeforge.app.network.model.SessionResultResponse;
 import com.knowledgeforge.app.network.model.SubmitAnswerRequest;
 import com.knowledgeforge.app.network.model.SubmitAnswerResponse;
 import com.knowledgeforge.app.network.model.UserStatisticsResponse;
+import com.knowledgeforge.app.util.PracticeAccuracyCalculator;
 
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -42,9 +43,24 @@ import java.util.concurrent.atomic.AtomicInteger;
  */
 public class PracticeRepository {
 
-    /** 练习入口页四组数据全部完成后的回调。 */
+    /** 练习入口页聚合数据全部完成后的回调。 */
     public interface LandingCallback {
         void onLoaded(PracticeLandingData data);
+    }
+
+    /** 已结束会话正确率聚合结果回调。accuracyQuestionCount 包含未作答题，不包含待批改题。 */
+    public interface SessionAccuracyCallback {
+        void onLoaded(int correctQuestionCount, int accuracyQuestionCount);
+        void onError(ApiException error);
+    }
+
+    /** 聚合所有页时每页使用后端允许的最大 page_size，减少请求次数。 */
+    private static final int ACCURACY_PAGE_SIZE = 100;
+
+    /** 累计已结束会话的正确题数和正确率统计分母。 */
+    private static class SessionAccuracyAccumulator {
+        int correctQuestionCount;
+        int accuracyQuestionCount;
     }
 
     private final PracticeApiService practiceApi;
@@ -65,7 +81,8 @@ public class PracticeRepository {
     /** 并行加载练习入口需要的数据，单个接口失败不会丢弃其他成功结果。 */
     public void loadLanding(LandingCallback callback) {
         final PracticeLandingData data = new PracticeLandingData();
-        final AtomicInteger pending = new AtomicInteger(4);
+        // 题库、进行中会话、试卷、个人统计、按整卷口径聚合的正确率，共五组数据。
+        final AtomicInteger pending = new AtomicInteger(5);
         final AtomicBoolean delivered = new AtomicBoolean(false);
         Runnable finishOne = () -> {
             if (pending.decrementAndGet() == 0 && delivered.compareAndSet(false, true)) {
@@ -120,6 +137,22 @@ public class PracticeRepository {
                         finishOne.run();
                     }
                 });
+
+        // 用户统计接口的 accuracy 只按已提交且已判分的记录计算，会漏掉整卷中的空题。
+        // 这里改为汇总 completed + abandoned 会话，按“正确 / (正确 + 错误 + 未作答)”计算。
+        getTerminalSessionAccuracy(new SessionAccuracyCallback() {
+            @Override
+            public void onLoaded(int correctQuestionCount, int accuracyQuestionCount) {
+                data.setTerminalSessionAccuracy(correctQuestionCount, accuracyQuestionCount);
+                finishOne.run();
+            }
+
+            @Override
+            public void onError(ApiException error) {
+                data.addError(error == null ? "练习正确率暂时无法加载" : error.getMessage());
+                finishOne.run();
+            }
+        });
     }
 
     /**
@@ -137,9 +170,91 @@ public class PracticeRepository {
         ApiCallExecutor.enqueue(practiceApi.getPapers(page, pageSize), callback);
     }
 
-    /** 获取个人统计摘要，供记录页顶部显示总练习次数、总答题数和平均正确率。 */
+    /** 获取个人统计摘要，提供总练习次数与答题数；正确率另按整卷会话汇总。 */
     public void getMyStatistics(ApiCallback<UserStatisticsResponse> callback) {
         ApiCallExecutor.enqueue(statisticsApi.getMyStatistics(), callback);
+    }
+
+    /**
+     * 汇总所有已结束练习（已完成 + 已放弃）的正确率。
+     *
+     * <p>当前用户统计接口 answer_summary.accuracy 的分母是已提交的判分次数，
+     * 因此一道题答对、其余题目空白时仍可能返回 100%。本方法直接按会话题量计算：
+     * 每个会话的未作答题计入错误，待人工批改题单独排除，最后使用总正确数 / 总统计题数，
+     * 采用加权汇总，避免简单平均每份试卷百分比造成偏差。分母由正确 + 错误 + 未作答构成。</p>
+     *
+     * <p>进行中的会话暂不纳入统计，因为用户仍然可以继续作答；完成或主动放弃后才固定结果。</p>
+     */
+    public void getTerminalSessionAccuracy(SessionAccuracyCallback callback) {
+        SessionAccuracyAccumulator accumulator = new SessionAccuracyAccumulator();
+        loadSessionAccuracyPage("completed", 1, accumulator, new Runnable() {
+            @Override
+            public void run() {
+                loadSessionAccuracyPage("abandoned", 1, accumulator, new Runnable() {
+                    @Override
+                    public void run() {
+                        callback.onLoaded(accumulator.correctQuestionCount,
+                                accumulator.accuracyQuestionCount);
+                    }
+                }, callback);
+            }
+        }, callback);
+    }
+
+    /** 分页读取某一种终态会话，并把每题统计累计到同一个累加器。 */
+    private void loadSessionAccuracyPage(String status,
+                                         int page,
+                                         SessionAccuracyAccumulator accumulator,
+                                         Runnable onStatusFinished,
+                                         SessionAccuracyCallback callback) {
+        ApiCallExecutor.enqueue(practiceApi.getSessions(status, page, ACCURACY_PAGE_SIZE),
+                new ApiCallback<PageResponse<SessionListItem>>() {
+                    @Override
+                    public void onSuccess(PageResponse<SessionListItem> result) {
+                        if (result == null) {
+                            callback.onError(new ApiException(0, null, "练习记录数据为空，无法计算正确率", null));
+                            return;
+                        }
+
+                        if (result.getItems() != null) {
+                            for (SessionListItem session : result.getItems()) {
+                                if (session == null) continue;
+
+                                int total = Math.max(0, session.getTotalCount());
+                                int correct = Math.max(0, session.getCorrectCount());
+                                int incorrect = Math.max(0, session.getIncorrectCount());
+                                int answered = PracticeAccuracyCalculator.getEffectiveAnsweredCount(
+                                        session.getAnsweredCount(), correct, incorrect,
+                                        session.getUngradedCount());
+
+                                // 空题并入错误数；待批改题属于已作答，不参与正确率分母。
+                                int wrongIncludingUnanswered = PracticeAccuracyCalculator
+                                        .getIncorrectIncludingUnanswered(incorrect, total, answered);
+                                int denominator = Math.min(total, correct) + wrongIncludingUnanswered;
+                                if (denominator > 0) {
+                                    accumulator.correctQuestionCount += Math.min(correct, denominator);
+                                    accumulator.accuracyQuestionCount += denominator;
+                                }
+                            }
+                        }
+
+                        int totalRecords = result.getTotal();
+                        boolean hasNext = result.getItems() != null
+                                && !result.getItems().isEmpty()
+                                && page * ACCURACY_PAGE_SIZE < totalRecords;
+                        if (hasNext) {
+                            loadSessionAccuracyPage(status, page + 1, accumulator,
+                                    onStatusFinished, callback);
+                        } else {
+                            onStatusFinished.run();
+                        }
+                    }
+
+                    @Override
+                    public void onError(ApiException error) {
+                        callback.onError(error);
+                    }
+                });
     }
 
     /** 获取开放练习题库，供组卷页面使用。 */

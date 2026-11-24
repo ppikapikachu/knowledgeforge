@@ -17,7 +17,10 @@ public class UserAnswerSummary {
     @SerializedName("correct_submission_count")
     private int correctSubmissionCount;
 
-    /** 总正确率（0.0000~1.0000；样本不足为 null）。 */
+    /**
+     * 后端按已提交且已判分的答题记录计算的正确率（0.0000~1.0000；样本不足为 null）。
+     * 该字段不包含未作答的整卷题目；练习页面的整卷正确率请使用 PracticeRepository 汇总会话计算。
+     */
     @SerializedName("accuracy")
     private Double accuracy;
 

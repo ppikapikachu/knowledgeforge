@@ -9,6 +9,8 @@ public class PracticeLandingData {
     private List<SessionListItem> activeSessions = new ArrayList<>();
     private List<PaperListItem> papers = new ArrayList<>();
     private UserStatisticsResponse statistics;
+    /** 已结束会话（completed + abandoned）的累计正确率；分母包含所有未作答题。 */
+    private Double terminalSessionAccuracy;
     private final List<String> errors = new ArrayList<>();
 
     public List<QuestionBank> getQuestionBanks() { return questionBanks; }
@@ -28,6 +30,17 @@ public class PracticeLandingData {
 
     public UserStatisticsResponse getStatistics() { return statistics; }
     public void setStatistics(UserStatisticsResponse value) { statistics = value; }
+
+    /**
+     * 设置按整份会话题量加权的历史正确率。
+     * 未作答题已经由 repository 计入 accuracyQuestionCount，不会被旧接口漏掉。
+     */
+    public void setTerminalSessionAccuracy(int correctQuestionCount, int accuracyQuestionCount) {
+        terminalSessionAccuracy = accuracyQuestionCount <= 0 ? null
+                : Math.max(0, correctQuestionCount) / (double) accuracyQuestionCount;
+    }
+
+    public Double getTerminalSessionAccuracy() { return terminalSessionAccuracy; }
 
     public void addError(String message) {
         if (message != null && !message.trim().isEmpty()) errors.add(message);

@@ -22,6 +22,7 @@ import androidx.navigation.fragment.NavHostFragment;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.knowledgeforge.app.MainActivity;
 import com.knowledgeforge.app.R;
+import com.knowledgeforge.app.util.PracticeAccuracyCalculator;
 import com.knowledgeforge.app.data.repository.PracticeRepository;
 import com.knowledgeforge.app.network.ApiClient;
 import com.knowledgeforge.app.network.model.SessionListItem;
@@ -68,7 +69,7 @@ public class RecordsTabFragment extends Fragment {
     private TextView totalPracticeView;
     /** 顶部统计：答过的不同题目数。 */
     private TextView totalQuestionsView;
-    /** 顶部统计：达到后端样本阈值后的平均正确率。 */
+    /** 顶部统计：按所有已结束会话整卷题量加权的平均正确率，空题计错。 */
     private TextView averageAccuracyView;
 
     /** 当前页面的 ViewModel。 */
@@ -293,10 +294,14 @@ public class RecordsTabFragment extends Fragment {
         } else if ("completed".equals(status)) {
             Long duration = session.getDurationMs();
             durationView.setText(duration == null ? "用时：--" : "用时：" + formatDuration(duration));
-            int graded = session.getCorrectCount() + session.getIncorrectCount();
-            if (graded > 0) {
-                int rate = Math.round(session.getCorrectCount() * 100f / graded);
-                metricView.setText(rate + "%");
+            int unansweredCount = PracticeAccuracyCalculator.getUnansweredCount(
+                    session.getTotalCount(), session.getAnsweredCount(),
+                    session.getCorrectCount(), session.getIncorrectCount(), session.getUngradedCount());
+            int accuracy = PracticeAccuracyCalculator.getAccuracyPercent(
+                    session.getCorrectCount(), session.getIncorrectCount(),
+                    session.getTotalCount(), session.getAnsweredCount(), session.getUngradedCount());
+            if (accuracy >= 0) {
+                metricView.setText(accuracy + "%");
                 metricLabelView.setText("正确率");
             } else {
                 metricView.setText("待批改");
