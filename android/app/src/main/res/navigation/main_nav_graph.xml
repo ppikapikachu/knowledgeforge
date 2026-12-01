@@ -112,10 +112,34 @@
     <navigation
         android:id="@id/nav_mine"
         app:startDestination="@id/mineFragment">
+        <!-- 我的 Tab 根页面：用户资料、快捷入口、评论/反馈/关于我们。 -->
         <fragment
             android:id="@+id/mineFragment"
             android:name="com.knowledgeforge.app.ui.navigation.MineTabFragment"
-            android:label="我的" />
+            android:label="我的">
+            <action
+                android:id="@+id/action_mineFragment_to_mineSettingsFragment"
+                app:destination="@id/mineSettingsFragment" />
+            <action
+                android:id="@+id/action_mineFragment_to_mineAboutFragment"
+                app:destination="@id/mineAboutFragment" />
+        </fragment>
+
+        <!-- 设置页：退出登录也集中放在此处。 -->
+        <fragment
+            android:id="@+id/mineSettingsFragment"
+            android:name="com.knowledgeforge.app.ui.navigation.SettingsFragment"
+            android:label="设置">
+            <action
+                android:id="@+id/action_mineSettingsFragment_to_mineAboutFragment"
+                app:destination="@id/mineAboutFragment" />
+        </fragment>
+
+        <!-- 关于我们：静态介绍页，无需后端接口。 -->
+        <fragment
+            android:id="@+id/mineAboutFragment"
+            android:name="com.knowledgeforge.app.ui.navigation.AboutFragment"
+            android:label="关于我们" />
     </navigation>
 
 </navigation>

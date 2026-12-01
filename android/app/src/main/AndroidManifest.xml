@@ -21,19 +21,23 @@
             android:screenOrientation="portrait"
             android:theme="@style/Theme.KnowledgeForge.Home" />
         <activity
+            android:name=".ui.startup.SplashActivity"
+            android:screenOrientation="portrait"
+            android:exported="true"
+            android:theme="@style/Theme.KnowledgeForge.Splash">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+        <activity
             android:name=".ui.auth.RegisterActivity"
             android:screenOrientation="portrait"
             android:exported="false" />
         <activity
             android:name=".ui.login.LoginActivity"
             android:screenOrientation="portrait"
-            android:exported="true">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity>
+            android:exported="true" />
     </application>
 
 </manifest>

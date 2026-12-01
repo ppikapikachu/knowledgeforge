@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<full-backup-content>
+    <!-- Refresh Token 属于长期登录凭证，不应通过系统云备份迁移到其他设备。 -->
+    <exclude domain="sharedpref" path="kf_session.xml" />
+</full-backup-content>

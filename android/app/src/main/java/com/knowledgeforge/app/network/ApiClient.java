@@ -40,6 +40,9 @@ public final class ApiClient {
 
     private final TokenStorage tokenStorage;
 
+    /** 全 App 共用的刷新管理器，启动会话恢复也必须复用这一实例。 */
+    private final TokenRefreshManager tokenRefreshManager;
+
     private ApiClient(Context context) {
         tokenStorage = new SharedPreferencesTokenStorage(context);
         HttpLoggingInterceptor logging = new HttpLoggingInterceptor();
@@ -68,8 +71,7 @@ public final class ApiClient {
 
         // 全 App 只创建一个刷新管理器。刷新接口复用同一个 Retrofit，
         // AuthInterceptor 会按路径自动跳过 /users/refresh，不会给刷新请求附加旧 Access Token。
-        TokenRefreshManager tokenRefreshManager =
-                new TokenRefreshManager(userApiService, tokenStorage);
+        tokenRefreshManager = new TokenRefreshManager(userApiService, tokenStorage);
         ApiCallExecutor.setTokenRefreshManager(tokenRefreshManager);
 
         practiceApiService = retrofit.create(PracticeApiService.class);
@@ -112,5 +114,10 @@ public final class ApiClient {
 
     public TokenStorage getTokenStorage() {
         return tokenStorage;
+    }
+
+    /** 获取全 App 共用的 Token 刷新管理器，供启动会话恢复复用。 */
+    public TokenRefreshManager getTokenRefreshManager() {
+        return tokenRefreshManager;
     }
 }

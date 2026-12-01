@@ -11,6 +11,7 @@ import com.knowledgeforge.app.network.model.UserRegisterRequest;
 import retrofit2.Call;
 import retrofit2.http.Body;
 import retrofit2.http.GET;
+import retrofit2.http.Header;
 import retrofit2.http.POST;
 
 /**
@@ -65,6 +66,17 @@ public interface UserApiService {
      */
     @POST("api/v1/users/logout")
     Call<ApiResponse<Void>> logout(@Body UserLogoutRequest request);
+
+    /**
+     * 退出当前设备会话的显式 Authorization 版本。
+     * <p>用于客户端立即清理本地 Token 后仍能异步发送撤销请求：请求头使用调用前读取的 Access Token，
+     * 请求体携带对应 Refresh Token。原 logout(@Body) 方法保留，避免影响其他调用方。</p>
+     */
+    @POST("api/v1/users/logout")
+    Call<ApiResponse<Void>> logoutWithAuthorization(
+            @Header("Authorization") String authorization,
+            @Body UserLogoutRequest request
+    );
 
     /**
      * 当前用户资料（GET /api/v1/users/me）：按 access_token 身份返回本人资料，

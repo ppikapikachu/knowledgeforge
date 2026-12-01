@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<data-extraction-rules>
+    <cloud-backup>
+        <!-- 不备份包含 Access Token / Refresh Token 的认证凭证文件。 -->
+        <exclude domain="sharedpref" path="kf_session.xml" />
+    </cloud-backup>
+    <device-transfer>
+        <!-- 换机时也不迁移旧设备的登录会话；新设备重新登录建立新会话。 -->
+        <exclude domain="sharedpref" path="kf_session.xml" />
+    </device-transfer>
+</data-extraction-rules>

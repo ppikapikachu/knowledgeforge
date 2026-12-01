@@ -134,6 +134,79 @@ public final class TokenRefreshManager {
         }
     }
 
+    /**
+     * App 冷启动时恢复登录会话。
+     *
+     * <p>与 refreshIfNeeded() 不同，启动恢复时可能出现“本地只有 Refresh Token、
+     * Access Token 缺失”的异常/迁移状态，因此此方法允许在没有 Access Token 的情况下，
+     * 直接使用本地 Refresh Token 恢复会话。</p>
+     *
+     * <p>该方法仍复用当前管理器的 Single Flight 锁和等待回调队列，不会另起一套刷新逻辑。</p>
+     */
+    public void refreshForStartup(RefreshCallback callback) {
+        if (callback == null) {
+            return;
+        }
+
+        // Access Token 存在时，复用已有逻辑。refreshIfNeeded 会识别并发刷新结果，
+        // 避免启动检查与普通 API 请求同时刷新同一组 Refresh Token。
+        String currentAccessToken = tokenStorage.getAccessToken();
+        if (!isEmpty(currentAccessToken)) {
+            refreshIfNeeded(currentAccessToken, callback);
+            return;
+        }
+
+        String refreshTokenToUse = null;
+        String latestAccessToken = null;
+        boolean missingRefreshToken = false;
+        boolean sessionChanged = false;
+        boolean shouldStartRefresh = false;
+
+        synchronized (lock) {
+            // 进入锁后重新读取，防止检查前后用户刚好完成登录/刷新。
+            latestAccessToken = tokenStorage.getAccessToken();
+            String currentRefreshToken = tokenStorage.getRefreshToken();
+
+            if (!isEmpty(latestAccessToken)) {
+                // 并发登录/刷新已经写入了完整的新令牌对，无需再发刷新请求。
+            } else if (isEmpty(currentRefreshToken)) {
+                missingRefreshToken = true;
+            } else if (refreshing) {
+                if (currentRefreshToken.equals(refreshingRefreshToken)) {
+                    // 同一个 Refresh Token 正在刷新，加入等待队列即可。
+                    waitingCallbacks.add(callback);
+                    return;
+                }
+                // 当前刷新属于另一组凭证。启动流程不应使用另一会话的刷新结果。
+                sessionChanged = true;
+            } else {
+                refreshing = true;
+                refreshingRefreshToken = currentRefreshToken;
+                waitingCallbacks.add(callback);
+                refreshTokenToUse = currentRefreshToken;
+                shouldStartRefresh = true;
+            }
+        }
+
+        if (!isEmpty(latestAccessToken)) {
+            callback.onSuccess(latestAccessToken);
+            return;
+        }
+        if (missingRefreshToken) {
+            callback.onFailure(new ApiException(-1, API_CODE_UNAUTHENTICATED,
+                    "本地没有可恢复的登录凭证", null));
+            return;
+        }
+        if (sessionChanged) {
+            callback.onFailure(new ApiException(-1, null,
+                    "登录状态正在变化，请重试", null));
+            return;
+        }
+        if (shouldStartRefresh) {
+            executeRefresh(refreshTokenToUse);
+        }
+    }
+
     /** 发起唯一的 Refresh Token 网络请求。 */
     private void executeRefresh(String refreshTokenUsed) {
         userApiService.refresh(new UserRefreshRequest(refreshTokenUsed))

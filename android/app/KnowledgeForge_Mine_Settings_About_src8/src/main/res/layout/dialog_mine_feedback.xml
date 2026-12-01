@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 意见反馈弹窗内容：仅供本地填写，不在本次版本向服务器发送。 -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:paddingStart="4dp"
+    android:paddingEnd="4dp">
+
+    <com.google.android.material.textfield.TextInputLayout
+        android:id="@+id/inputFeedbackContentLayout"
+        style="@style/AuthTextInputLayout"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:hint="反馈内容（必填）">
+
+        <com.google.android.material.textfield.TextInputEditText
+            android:id="@+id/etFeedbackContent"
+            style="@style/AuthTextInputEditText"
+            android:layout_width="match_parent"
+            android:layout_height="124dp"
+            android:gravity="top|start"
+            android:hint="请描述你遇到的问题或建议…"
+            android:inputType="textCapSentences|textMultiLine"
+            android:maxLength="1000"
+            android:paddingTop="12dp"
+            android:singleLine="false" />
+    </com.google.android.material.textfield.TextInputLayout>
+
+    <com.google.android.material.textfield.TextInputLayout
+        style="@style/AuthTextInputLayout"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="14dp"
+        android:hint="联系方式（选填）">
+
+        <com.google.android.material.textfield.TextInputEditText
+            android:id="@+id/etFeedbackContact"
+            style="@style/AuthTextInputEditText"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:hint="邮箱或其他联系方式"
+            android:inputType="textEmailAddress"
+            android:maxLength="100" />
+    </com.google.android.material.textfield.TextInputLayout>
+</LinearLayout>

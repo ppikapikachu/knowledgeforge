@@ -1,0 +1,145 @@
+<?xml version="1.0" encoding="utf-8"?>
+<navigation xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/main_nav_graph"
+    app:startDestination="@id/nav_home">
+
+    <!-- 顶层 Graph ID 与 menu_bottom_navigation.xml 中的菜单 ID 一一对应。 -->
+    <navigation
+        android:id="@id/nav_home"
+        app:startDestination="@id/homeFragment">
+        <fragment
+            android:id="@+id/homeFragment"
+            android:name="com.knowledgeforge.app.ui.home.HomeFragment"
+            android:label="首页" />
+    </navigation>
+
+    <navigation
+        android:id="@id/nav_practice"
+        app:startDestination="@id/practiceLandingFragment">
+
+        <!-- 练习入口页：作为练习 Tab 的根页面。 -->
+        <fragment
+            android:id="@+id/practiceLandingFragment"
+            android:name="com.knowledgeforge.app.ui.practice.PracticeLandingFragment"
+            android:label="练习入口">
+            <action
+                android:id="@+id/action_practiceLandingFragment_to_assemblePaperFragment"
+                app:destination="@id/assemblePaperFragment" />
+            <action
+                android:id="@+id/action_practiceLandingFragment_to_quizFragment"
+                app:destination="@id/quizFragment" />
+        </fragment>
+
+        <!-- 组卷配置页：沿用原来的 selected_bank_id 参数。 -->
+        <fragment
+            android:id="@+id/assemblePaperFragment"
+            android:name="com.knowledgeforge.app.ui.practice.AssemblePaperFragment"
+            android:label="组卷配置">
+            <argument
+                android:name="selected_bank_id"
+                app:argType="integer"
+                android:defaultValue="-1" />
+            <action
+                android:id="@+id/action_assemblePaperFragment_to_quizFragment"
+                app:destination="@id/quizFragment" />
+        </fragment>
+
+        <!-- 刷题页：组卷成功和继续练习均通过 session_id 进入。 -->
+        <fragment
+            android:id="@+id/quizFragment"
+            android:name="com.knowledgeforge.app.ui.practice.QuizFragment"
+            android:label="刷题练习">
+            <argument
+                android:name="session_id"
+                app:argType="integer" />
+            <action
+                android:id="@+id/action_quizFragment_to_quizResultFragment"
+                app:destination="@id/quizResultFragment" />
+        </fragment>
+
+        <!-- 整卷结果页：所有题目在同一页面的 ScrollView 中纵向展示。 -->
+        <fragment
+            android:id="@+id/quizResultFragment"
+            android:name="com.knowledgeforge.app.ui.practice.QuizResultFragment"
+            android:label="练习结果">
+            <argument
+                android:name="session_id"
+                app:argType="integer" />
+        </fragment>
+    </navigation>
+
+    <navigation
+        android:id="@id/nav_records"
+        app:startDestination="@id/recordsFragment">
+        <!-- 记录 Tab 根页面：练习历史列表。 -->
+        <fragment
+            android:id="@+id/recordsFragment"
+            android:name="com.knowledgeforge.app.ui.navigation.RecordsTabFragment"
+            android:label="记录">
+            <action
+                android:id="@+id/action_recordsFragment_to_recordsQuizFragment"
+                app:destination="@id/recordsQuizFragment" />
+            <action
+                android:id="@+id/action_recordsFragment_to_recordsQuizResultFragment"
+                app:destination="@id/recordsQuizResultFragment" />
+        </fragment>
+
+        <!-- 记录中的进行中会话复用现有 QuizFragment，参数仍然只有 session_id。 -->
+        <fragment
+            android:id="@+id/recordsQuizFragment"
+            android:name="com.knowledgeforge.app.ui.practice.QuizFragment"
+            android:label="继续练习">
+            <argument
+                android:name="session_id"
+                app:argType="integer" />
+            <action
+                android:id="@+id/action_recordsQuizFragment_to_recordsQuizResultFragment"
+                app:destination="@id/recordsQuizResultFragment" />
+        </fragment>
+
+        <!-- 记录中的已完成会话复用已有的整卷滚动结果页。 -->
+        <fragment
+            android:id="@+id/recordsQuizResultFragment"
+            android:name="com.knowledgeforge.app.ui.practice.QuizResultFragment"
+            android:label="练习结果">
+            <argument
+                android:name="session_id"
+                app:argType="integer" />
+        </fragment>
+    </navigation>
+
+    <navigation
+        android:id="@id/nav_mine"
+        app:startDestination="@id/mineFragment">
+        <!-- 我的 Tab 根页面：用户资料、快捷入口、评论/反馈/关于我们。 -->
+        <fragment
+            android:id="@+id/mineFragment"
+            android:name="com.knowledgeforge.app.ui.navigation.MineTabFragment"
+            android:label="我的">
+            <action
+                android:id="@+id/action_mineFragment_to_mineSettingsFragment"
+                app:destination="@id/mineSettingsFragment" />
+            <action
+                android:id="@+id/action_mineFragment_to_mineAboutFragment"
+                app:destination="@id/mineAboutFragment" />
+        </fragment>
+
+        <!-- 设置页：退出登录也集中放在此处。 -->
+        <fragment
+            android:id="@+id/mineSettingsFragment"
+            android:name="com.knowledgeforge.app.ui.navigation.SettingsFragment"
+            android:label="设置">
+            <action
+                android:id="@+id/action_mineSettingsFragment_to_mineAboutFragment"
+                app:destination="@id/mineAboutFragment" />
+        </fragment>
+
+        <!-- 关于我们：静态介绍页，无需后端接口。 -->
+        <fragment
+            android:id="@+id/mineAboutFragment"
+            android:name="com.knowledgeforge.app.ui.navigation.AboutFragment"
+            android:label="关于我们" />
+    </navigation>
+
+</navigation>

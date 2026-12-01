@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="mine_page_start">#EAF2FF</color>
+    <color name="mine_page_end">#F8FAFF</color>
+    <color name="mine_card">#FFFEFF</color>
+    <color name="mine_card_stroke">#E8EEFB</color>
+    <color name="mine_text">#19213D</color>
+    <color name="mine_body">#4F5878</color>
+    <color name="mine_secondary">#7985AB</color>
+    <color name="mine_primary">#397CF4</color>
+    <color name="mine_brand">#617BD2</color>
+    <color name="mine_icon_dark">#202A48</color>
+    <color name="mine_arrow">#596EAF</color>
+    <color name="mine_divider">#E9EDFA</color>
+    <color name="mine_logout">#E35B63</color>
+</resources>

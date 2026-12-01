@@ -99,13 +99,20 @@ public class MainActivity extends AppCompatActivity {
             int destinationId = destination.getId();
             int tabId = findTopLevelTabId(destination);
 
-            // 记录页面采用更偏冷色的浅蓝系统栏，其余旧页面保持原有浅紫系统栏。
-            getWindow().setStatusBarColor(tabId == TAB_RECORDS
-                    ? Color.rgb(247, 249, 255) : Color.rgb(234, 230, 255));
+            // 记录页和我的页采用冷色浅蓝系统栏；首页/练习页继续保持原有浅紫色，避免改变旧页面外观。
+            if (tabId == TAB_RECORDS) {
+                getWindow().setStatusBarColor(Color.rgb(247, 249, 255));
+            } else if (tabId == TAB_MINE) {
+                getWindow().setStatusBarColor(Color.rgb(234, 242, 255));
+            } else {
+                getWindow().setStatusBarColor(Color.rgb(234, 230, 255));
+            }
 
             // 从记录 Tab 打开的答题/结果详情页也隐藏主底部导航，返回记录列表后自动恢复。
             if (destinationId == R.id.recordsQuizFragment
-                    || destinationId == R.id.recordsQuizResultFragment) {
+                    || destinationId == R.id.recordsQuizResultFragment
+                    || destinationId == R.id.mineSettingsFragment
+                    || destinationId == R.id.mineAboutFragment) {
                 setBottomNavigationVisible(false);
                 return;
             }
